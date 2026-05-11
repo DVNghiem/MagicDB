@@ -1,11 +1,9 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useRef, useImperativeHandle, forwardRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-    Play,
     Copy,
     Download,
-    Loader2,
     Search,
     ChevronUp,
     ChevronDown,
@@ -24,18 +22,27 @@ interface QueryResult {
     execution_time_ms: number;
 }
 
+export interface QueryWorkspaceHandle {
+    execute: () => void;
+    focusEditor: () => void;
+}
+
 interface QueryWorkspaceProps {
     isConnected: boolean;
     isConfigured: boolean;
+    activeDbId: string | null;
+    connectionName: string | null;
     sql: string;
     onSqlChange: (sql: string) => void;
 }
 
-export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
+export const QueryWorkspace = forwardRef<QueryWorkspaceHandle, QueryWorkspaceProps>(({
     isConnected,
+    activeDbId,
+    connectionName,
     sql,
     onSqlChange,
-}) => {
+}, ref) => {
     const [results, setResults] = useState<QueryResult | null>(null);
     const [executing, setExecuting] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -43,6 +50,18 @@ export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
     const [sortCol, setSortCol] = useState<number | null>(null);
     const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
     const [filterText, setFilterText] = useState("");
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+    useImperativeHandle(ref, () => ({
+        execute: () => {
+            if (sql.trim() && isConnected) {
+                executeQuery(sql);
+            }
+        },
+        focusEditor: () => {
+            textareaRef.current?.focus();
+        },
+    }), [sql, isConnected]);
 
     const executeQuery = async (query: string) => {
         if (!query.trim()) return;
@@ -131,10 +150,6 @@ export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
         });
     }
 
-    // Detect Mac for shortcut display
-    const isMac = typeof navigator !== "undefined" && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
-    const shortcutHint = isMac ? "⌘↵" : "Ctrl+Enter";
-
     return (
         <div
             style={{
@@ -153,6 +168,25 @@ export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
                     <h2 style={{ fontSize: 15, fontWeight: 700, letterSpacing: "-0.02em" }}>
                         SQL Editor
                     </h2>
+                    {connectionName && (
+                        <span
+                            style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 4,
+                                padding: "2px 8px",
+                                borderRadius: "var(--radius-full, 9999px)",
+                                background: "var(--color-bg-tertiary)",
+                                border: "1px solid var(--color-border)",
+                                fontSize: 11,
+                                color: "var(--color-text-muted)",
+                                fontWeight: 400,
+                            }}
+                        >
+                            <Database size={10} />
+                            {connectionName}
+                        </span>
+                    )}
                 </div>
                 <div style={{ display: "flex", gap: 4 }}>
                     <button className="btn-ghost" onClick={handleCopy} title="Copy SQL" disabled={!sql}>
@@ -164,6 +198,7 @@ export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
             {/* SQL Editor Area */}
             <div style={{ position: "relative" }}>
                 <textarea
+                    ref={textareaRef}
                     value={sql}
                     onChange={(e) => onSqlChange(e.target.value)}
                     onKeyDown={handleKeyDown}
@@ -194,34 +229,6 @@ export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
                         e.currentTarget.style.boxShadow = "none";
                     }}
                 />
-                <button
-                    className="btn-primary"
-                    onClick={handleExecute}
-                    disabled={executing || !sql.trim() || !isConnected}
-                    style={{
-                        position: "absolute",
-                        right: 8,
-                        bottom: 8,
-                        gap: 6,
-                    }}
-                >
-                    {executing ? (
-                        <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />
-                    ) : (
-                        <Play size={14} />
-                    )}
-                    Execute
-                    <span
-                        style={{
-                            fontSize: 10,
-                            opacity: 0.7,
-                            fontWeight: 400,
-                            marginLeft: 2,
-                        }}
-                    >
-                        {shortcutHint}
-                    </span>
-                </button>
             </div>
 
             {/* Error Banner */}
@@ -390,7 +397,13 @@ export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
                         gap: 8,
                     }}
                 >
-                    {!isConnected ? (
+                    {!activeDbId ? (
+                        <>
+                            <AlertCircle size={32} style={{ opacity: 0.3 }} />
+                            <span style={{ fontSize: 13 }}>Select a database to get started</span>
+                            <span style={{ fontSize: 11 }}>Choose a connection from the sidebar</span>
+                        </>
+                    ) : !isConnected ? (
                         <>
                             <AlertCircle size={32} style={{ opacity: 0.3 }} />
                             <span style={{ fontSize: 13 }}>Connect to a database to get started</span>
@@ -407,4 +420,6 @@ export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
             )}
         </div>
     );
-};
+});
+
+QueryWorkspace.displayName = "QueryWorkspace";

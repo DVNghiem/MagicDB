@@ -10,6 +10,7 @@ import {
     AlertCircle,
     Copy,
     Check,
+    Database,
 } from "lucide-react";
 import { slideUp } from "../animations";
 import { toast } from "sonner";
@@ -31,6 +32,8 @@ interface Message {
 interface MagicChatProps {
     isConnected: boolean;
     isConfigured: boolean;
+    activeDbId: string | null;
+    connectionName: string | null;
     onSqlGenerated: (sql: string) => void;
 }
 
@@ -43,6 +46,8 @@ const EXAMPLE_PROMPTS = [
 export const MagicChat: React.FC<MagicChatProps> = ({
     isConnected,
     isConfigured,
+    activeDbId: _activeDbId, // accepted for future LLM context passing; backend does not yet accept DB id param
+    connectionName,
     onSqlGenerated,
 }) => {
     const [messages, setMessages] = useState<Message[]>([]);
@@ -167,7 +172,6 @@ export const MagicChat: React.FC<MagicChatProps> = ({
                 display: "flex",
                 flexDirection: "column",
                 background: "var(--color-bg-primary)",
-                borderLeft: "1px solid var(--color-border)",
             }}
         >
             {/* Header */}
@@ -202,6 +206,25 @@ export const MagicChat: React.FC<MagicChatProps> = ({
                     >
                         MagicChat
                     </span>
+                    {connectionName && (
+                        <span
+                            style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 4,
+                                padding: "2px 8px",
+                                borderRadius: "var(--radius-full, 9999px)",
+                                background: "var(--color-bg-tertiary)",
+                                border: "1px solid var(--color-border)",
+                                fontSize: 11,
+                                color: "var(--color-text-muted)",
+                                fontWeight: 400,
+                            }}
+                        >
+                            <Database size={10} />
+                            {connectionName}
+                        </span>
+                    )}
                 </div>
                 {messages.length > 0 && (
                     <button

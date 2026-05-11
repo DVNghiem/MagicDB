@@ -1,0 +1,39 @@
+[
+  {
+    "id": "F-001",
+    "type": "bug",
+    "description": "Sidebar connectionError shown on ALL items instead of only the failed one",
+    "affected_paths": [
+      "src/components/Sidebar.tsx"
+    ],
+    "root_cause": "hasError logic used `connectionError && !isConnecting` which is true for all items when any connection has failed, because connectionError is a single shared string. The fix adds `activeDbId === conn.id` check.",
+    "fix_applied": "Changed `const hasError = connectionError && !isConnecting` to `const hasError = activeDbId === conn.id && connectionError && !isConnecting` on line 405. This ensures the error is only shown on the sidebar item matching the failed connection.",
+    "regression_test": "src/components/Sidebar.test.tsx",
+    "resolved_at": "2026-05-11T04:51:17Z"
+  },
+  {
+    "id": "F-002",
+    "type": "bug",
+    "description": "Tauri version mismatch: @tauri-apps/api npm v2.11.0 and tauri Rust crate v2.10.3 — runtime error on dev server start",
+    "affected_paths": [
+      "src-tauri/Cargo.toml"
+    ],
+    "root_cause": "package.json specifies @tauri-apps/api '^2' which resolved to v2.11.0, while Cargo.toml specified tauri '^2' which resolved to v2.10.3. Tauri enforces major.minor version alignment between the two.",
+    "fix_applied": "Updated Cargo.toml: tauri version constraint from '2' to '2.11', then ran `cargo update tauri` to upgrade Rust crate from v2.10.3 to v2.11.1. All plugins (dialog, fs, opener, store) remain at v2.x and auto-resolved to compatible versions.",
+    "regression_test": null,
+    "resolved_at": "2026-05-11T04:54:50Z"
+  },
+  {
+    "id": "F-003",
+    "type": "bug",
+    "description": "MagicChat panel renders at ~85%/15% instead of 50%/50% — react-resizable-panels computes pixel-ratio flex-grow (5.814) instead of percentage-based flex (1)",
+    "affected_paths": [
+      "src/App.tsx",
+      "src/index.css"
+    ],
+    "root_cause": "Four-layer failure: (1) Group had no explicit id → unstable localStorage key. (2) Stored layout from old key overrode defaultLayout on reload. (3) Library hardcodes overflow:visible on Panel roots → ResizeObserver measures overflow content size instead of constrained panel size → library recomputes flex-grow as pixel ratio 5.814. (4) CRITICAL: CSS flex shorthand does NOT override inline flexGrow property in the CSS cascade — they are treated as separate declarations. So 'flex: 1 1 0% !important' only overrides flex-shrink and flex-basis but NOT flexGrow:5.814 set as an inline style property.",
+    "fix_applied": "Four changes: (1) Added id='workspace-split' and id='sidebar-layout' on Groups for stable localStorage keys. (2) Added id='query-editor' and id='magic-chat' on Panels. (3) Added defaultLayout to guarantee 50/50 on new key. (4) Changed CSS from 'flex: 1 1 0% !important' to EXPLICIT 'flex-grow: 1 !important; flex-shrink: 1 !important; flex-basis: 0% !important' and changed force50 JS to set el.style.flexGrow='1' (explicit) instead of el.style.flex='1 1 0%' (shorthand).",
+    "regression_test": "src/components/PanelResize.test.tsx",
+    "resolved_at": "2026-05-11T15:22:00Z"
+  }
+]
