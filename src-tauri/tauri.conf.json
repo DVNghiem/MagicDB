@@ -13,12 +13,14 @@
     "windows": [
       {
         "title": "MagicDB",
-        "width": 1440,
-        "height": 900,
+        "width": 1200,
+        "height": 800,
         "minWidth": 900,
         "minHeight": 600,
-        "center": true,
-        "decorations": true
+        "decorations": false,
+        "transparent": false,
+        "resizable": true,
+        "center": true
       }
     ],
     "security": {

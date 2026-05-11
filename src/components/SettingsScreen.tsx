@@ -1,6 +1,8 @@
 import React, { useState, useCallback, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { load } from "@tauri-apps/plugin-store";
+import { motion } from "framer-motion";
+import { toast } from "sonner";
 import {
     Settings,
     Database,
@@ -11,7 +13,9 @@ import {
     CheckCircle,
     Loader2,
     AlertCircle,
+    Clipboard,
 } from "lucide-react";
+import { scaleIn } from "../animations";
 
 interface TableSchema {
     table_name: string;
@@ -51,10 +55,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     const [showApiKey, setShowApiKey] = useState(false);
     const [dbType, setDbType] = useState("postgresql");
     const [connectionString, setConnectionString] = useState("");
-    const [testing, setTesting] = useState(false);
+    const [testingDb, setTestingDb] = useState(false);
+    const [testingAi, setTestingAi] = useState(false);
     const [connecting, setConnecting] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
+    const [dbTestResult, setDbTestResult] = useState<{ success: boolean; message: string } | null>(null);
+    const [aiTestResult, setAiTestResult] = useState<{ success: boolean; message: string } | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     const selectedProvider = PROVIDERS.find((p) => p.id === provider);
@@ -90,20 +96,38 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         }
     }, []);
 
-    const handleTestConnection = async () => {
-        setTesting(true);
-        setTestResult(null);
+    const handleTestDbConnection = async () => {
+        setTestingDb(true);
+        setDbTestResult(null);
         setError(null);
         try {
             await invoke("test_connection", {
                 dbType,
                 connectionString,
             });
-            setTestResult({ success: true, message: "Connection successful!" });
+            setDbTestResult({ success: true, message: "Connected" });
         } catch (e) {
-            setTestResult({ success: false, message: String(e) });
+            setDbTestResult({ success: false, message: String(e) });
         } finally {
-            setTesting(false);
+            setTestingDb(false);
+        }
+    };
+
+    const handleTestAiConnection = async () => {
+        setTestingAi(true);
+        setAiTestResult(null);
+        setError(null);
+        try {
+            await invoke("test_llm_connection", {
+                provider,
+                model,
+                apiKey,
+            });
+            setAiTestResult({ success: true, message: "Connected" });
+        } catch (e) {
+            setAiTestResult({ success: false, message: String(e) });
+        } finally {
+            setTestingAi(false);
         }
     };
 
@@ -116,7 +140,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 connectionString,
             });
             onConnected(schema);
-            setTestResult({ success: true, message: `Connected! Found ${schema.length} tables.` });
+            setDbTestResult({ success: true, message: `Connected! Found ${schema.length} tables.` });
         } catch (e) {
             setError(String(e));
         } finally {
@@ -138,11 +162,24 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             await store.set("connectionString", connectionString);
             await store.save();
             onConfigSaved();
-            setSaving(false);
-            onClose();
+            toast.success("Settings saved successfully");
+            setTimeout(() => {
+                onClose();
+            }, 400);
         } catch (e) {
             setError(String(e));
+            toast.error(`Failed to save: ${e}`);
+        } finally {
             setSaving(false);
+        }
+    };
+
+    const handlePasteApiKey = async () => {
+        try {
+            const text = await navigator.clipboard.readText();
+            setApiKey(text);
+        } catch {
+            // Clipboard access denied
         }
     };
 
@@ -150,6 +187,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
     return (
         <div
+            className="backdrop-settings"
+            role="presentation"
             style={{
                 position: "fixed",
                 inset: 0,
@@ -157,21 +196,27 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                background: "rgba(0,0,0,0.7)",
+                background: "rgba(0,0,0,0.6)",
                 backdropFilter: "blur(8px)",
             }}
             onClick={onClose}
         >
-            <div
-                className="fade-in"
+            <motion.div
+                className="settings-card"
+                variants={scaleIn}
+                initial="hidden"
+                animate="visible"
+                exit="hidden"
                 style={{
                     width: 560,
                     maxHeight: "85vh",
-                    overflowY: "auto",
+                    display: "flex",
+                    flexDirection: "column",
                     background: "var(--color-bg-secondary)",
                     border: "1px solid var(--color-border)",
-                    borderRadius: 16,
-                    padding: 0,
+                    borderRadius: "var(--radius-2xl, 16px)",
+                    boxShadow: "var(--shadow-lg)",
+                    overflow: "hidden",
                 }}
                 onClick={(e) => e.stopPropagation()}
             >
@@ -183,116 +228,323 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                         justifyContent: "space-between",
                         padding: "20px 24px",
                         borderBottom: "1px solid var(--color-border)",
+                        flexShrink: 0,
                     }}
                 >
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                         <Settings size={18} style={{ color: "var(--color-accent)" }} />
-                        <h2 style={{ fontSize: 16, fontWeight: 600 }}>Settings</h2>
+                        <h2 style={{ fontSize: "var(--text-lg, 18px)", fontWeight: 700 }}>Settings</h2>
                     </div>
-                    <button className="btn-ghost" onClick={onClose}>
+                    <button
+                        className="btn-ghost"
+                        onClick={onClose}
+                        aria-label="Close settings"
+                        style={{ width: 32, height: 32, borderRadius: 6 }}
+                    >
                         <X size={16} />
                     </button>
                 </div>
 
-                <div style={{ padding: "24px" }}>
-                    {/* LLM Configuration */}
-                    <div style={{ marginBottom: 28 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
-                            <Zap size={15} style={{ color: "var(--color-accent)" }} />
-                            <h3 style={{ fontSize: 14, fontWeight: 600 }}>AI Model</h3>
+                {/* Scrollable Content */}
+                <div
+                    style={{
+                        padding: "24px",
+                        overflowY: "auto",
+                        flexGrow: 1,
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 28,
+                    }}
+                >
+                    {/* AI Configuration Section */}
+                    <section>
+                        <div
+                            style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 8,
+                                marginBottom: 20,
+                            }}
+                        >
+                            <Zap size={16} style={{ color: "var(--color-accent)" }} />
+                            <h3
+                                style={{
+                                    fontSize: "var(--text-lg, 18px)",
+                                    fontWeight: 700,
+                                    color: "var(--color-text-primary)",
+                                }}
+                            >
+                                AI Configuration
+                            </h3>
                         </div>
 
-                        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                            {/* Provider */}
                             <div>
-                                <label style={{ fontSize: 12, color: "var(--color-text-secondary)", marginBottom: 6, display: "block" }}>
+                                <label
+                                    style={{
+                                        display: "block",
+                                        fontSize: "var(--text-sm, 12.5px)",
+                                        fontWeight: 500,
+                                        color: "var(--color-text-secondary)",
+                                        marginBottom: 8,
+                                    }}
+                                >
                                     Provider
                                 </label>
-                                <select className="select-field" value={provider} onChange={(e) => handleProviderChange(e.target.value)}>
+                                <select
+                                    className="select-field"
+                                    value={provider}
+                                    onChange={(e) => handleProviderChange(e.target.value)}
+                                    style={{ width: "100%", height: 40 }}
+                                >
                                     {PROVIDERS.map((p) => (
                                         <option key={p.id} value={p.id}>{p.name}</option>
                                     ))}
                                 </select>
                             </div>
 
+                            {/* Model */}
                             <div>
-                                <label style={{ fontSize: 12, color: "var(--color-text-secondary)", marginBottom: 6, display: "block" }}>
+                                <label
+                                    style={{
+                                        display: "block",
+                                        fontSize: "var(--text-sm, 12.5px)",
+                                        fontWeight: 500,
+                                        color: "var(--color-text-secondary)",
+                                        marginBottom: 8,
+                                    }}
+                                >
                                     Model
                                 </label>
-                                <select className="select-field" value={model} onChange={(e) => setModel(e.target.value)}>
+                                <select
+                                    className="select-field"
+                                    value={model}
+                                    onChange={(e) => setModel(e.target.value)}
+                                    style={{ width: "100%", height: 40 }}
+                                >
                                     {selectedProvider?.models.map((m) => (
                                         <option key={m} value={m}>{m}</option>
                                     ))}
                                 </select>
                             </div>
 
+                            {/* API Key */}
                             <div>
-                                <label style={{ fontSize: 12, color: "var(--color-text-secondary)", marginBottom: 6, display: "block" }}>
+                                <label
+                                    style={{
+                                        display: "block",
+                                        fontSize: "var(--text-sm, 12.5px)",
+                                        fontWeight: 500,
+                                        color: "var(--color-text-secondary)",
+                                        marginBottom: 8,
+                                    }}
+                                >
                                     API Key
                                 </label>
-                                <div style={{ position: "relative" }}>
-                                    <input
-                                        className="input-field"
-                                        type={showApiKey ? "text" : "password"}
-                                        value={apiKey}
-                                        onChange={(e) => setApiKey(e.target.value)}
-                                        placeholder="Enter your API key..."
-                                        style={{ paddingRight: 40 }}
-                                    />
-                                    <button
-                                        className="btn-ghost"
-                                        style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)" }}
-                                        onClick={() => setShowApiKey(!showApiKey)}
-                                    >
-                                        {showApiKey ? <EyeOff size={14} /> : <Eye size={14} />}
-                                    </button>
+                                <div style={{ position: "relative", display: "flex", gap: 8 }}>
+                                    <div style={{ position: "relative", flex: 1 }}>
+                                        <input
+                                            className="input-field"
+                                            type={showApiKey ? "text" : "password"}
+                                            value={apiKey}
+                                            onChange={(e) => setApiKey(e.target.value)}
+                                            placeholder="Enter your API key..."
+                                            style={{
+                                                paddingRight: 88,
+                                                height: 40,
+                                                width: "100%",
+                                            }}
+                                        />
+                                        <div
+                                            style={{
+                                                position: "absolute",
+                                                right: 8,
+                                                top: "50%",
+                                                transform: "translateY(-50%)",
+                                                display: "flex",
+                                                gap: 4,
+                                            }}
+                                        >
+                                            <button
+                                                className="btn-ghost"
+                                                onClick={handlePasteApiKey}
+                                                aria-label="Paste API key"
+                                                style={{ width: 28, height: 28, borderRadius: 4 }}
+                                                title="Paste from clipboard"
+                                            >
+                                                <Clipboard size={14} />
+                                            </button>
+                                            <button
+                                                className="btn-ghost"
+                                                onClick={() => setShowApiKey(!showApiKey)}
+                                                aria-label={showApiKey ? "Hide API key" : "Show API key"}
+                                                style={{ width: 28, height: 28, borderRadius: 4 }}
+                                            >
+                                                {showApiKey ? <EyeOff size={14} /> : <Eye size={14} />}
+                                            </button>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    </div>
 
-                    {/* Database Configuration */}
-                    <div style={{ marginBottom: 28 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
-                            <Database size={15} style={{ color: "var(--color-success)" }} />
-                            <h3 style={{ fontSize: 14, fontWeight: 600 }}>Database Connection</h3>
+                            {/* Test AI Connection */}
+                            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                                <button
+                                    className="btn-secondary"
+                                    onClick={handleTestAiConnection}
+                                    disabled={testingAi || !apiKey}
+                                    style={{
+                                        height: 32,
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        gap: 6,
+                                        padding: "0 12px",
+                                        fontSize: 12,
+                                        transition: "all 150ms ease-out",
+                                    }}
+                                >
+                                    {testingAi ? (
+                                        <Loader2 size={12} style={{ animation: "spin 1s linear infinite" }} />
+                                    ) : (
+                                        <Zap size={12} />
+                                    )}
+                                    Test Connection
+                                </button>
+
+                                {aiTestResult && (
+                                    <motion.div
+                                        initial={{ opacity: 0, x: -8 }}
+                                        animate={{ opacity: 1, x: 0 }}
+                                        style={{
+                                            display: "flex",
+                                            alignItems: "center",
+                                            gap: 6,
+                                            padding: "4px 10px",
+                                            borderRadius: "var(--radius-full, 9999px)",
+                                            fontSize: 12,
+                                            fontWeight: 500,
+                                            background: aiTestResult.success
+                                                ? "var(--color-success-soft)"
+                                                : "var(--color-error-soft)",
+                                            color: aiTestResult.success
+                                                ? "var(--color-success)"
+                                                : "var(--color-error)",
+                                            border: `1px solid ${aiTestResult.success
+                                                ? "rgba(52, 211, 153, 0.2)"
+                                                : "rgba(248, 113, 113, 0.2)"}`,
+                                        }}
+                                    >
+                                        {aiTestResult.success ? (
+                                            <CheckCircle size={12} />
+                                        ) : (
+                                            <AlertCircle size={12} />
+                                        )}
+                                        {aiTestResult.message}
+                                    </motion.div>
+                                )}
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* Database Configuration Section */}
+                    <section>
+                        <div
+                            style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 8,
+                                marginBottom: 20,
+                            }}
+                        >
+                            <Database size={16} style={{ color: "var(--color-success)" }} />
+                            <h3
+                                style={{
+                                    fontSize: "var(--text-lg, 18px)",
+                                    fontWeight: 700,
+                                    color: "var(--color-text-primary)",
+                                }}
+                            >
+                                Database Connection
+                            </h3>
                         </div>
 
-                        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                            {/* Database Type */}
                             <div>
-                                <label style={{ fontSize: 12, color: "var(--color-text-secondary)", marginBottom: 6, display: "block" }}>
+                                <label
+                                    style={{
+                                        display: "block",
+                                        fontSize: "var(--text-sm, 12.5px)",
+                                        fontWeight: 500,
+                                        color: "var(--color-text-secondary)",
+                                        marginBottom: 8,
+                                    }}
+                                >
                                     Database Type
                                 </label>
-                                <select className="select-field" value={dbType} onChange={(e) => setDbType(e.target.value)}>
+                                <select
+                                    className="select-field"
+                                    value={dbType}
+                                    onChange={(e) => setDbType(e.target.value)}
+                                    style={{ width: "100%", height: 40 }}
+                                >
                                     {DB_TYPES.map((d) => (
                                         <option key={d.id} value={d.id}>{d.name}</option>
                                     ))}
                                 </select>
                             </div>
 
+                            {/* Connection String */}
                             <div>
-                                <label style={{ fontSize: 12, color: "var(--color-text-secondary)", marginBottom: 6, display: "block" }}>
+                                <label
+                                    style={{
+                                        display: "block",
+                                        fontSize: "var(--text-sm, 12.5px)",
+                                        fontWeight: 500,
+                                        color: "var(--color-text-secondary)",
+                                        marginBottom: 8,
+                                    }}
+                                >
                                     Connection String
                                 </label>
-                                <input
+                                <textarea
                                     className="input-field"
-                                    type="text"
                                     value={connectionString}
                                     onChange={(e) => setConnectionString(e.target.value)}
                                     placeholder={selectedDbType?.placeholder}
+                                    style={{
+                                        width: "100%",
+                                        minHeight: 80,
+                                        resize: "vertical",
+                                        fontFamily: "var(--font-mono)",
+                                        fontSize: 12,
+                                    }}
+                                    rows={3}
                                 />
                             </div>
 
-                            <div style={{ display: "flex", gap: 8 }}>
+                            {/* Test & Connect Buttons */}
+                            <div style={{ display: "flex", gap: 12 }}>
                                 <button
                                     className="btn-secondary"
-                                    onClick={handleTestConnection}
-                                    disabled={testing || !connectionString}
-                                    style={{ flex: 1 }}
+                                    onClick={handleTestDbConnection}
+                                    disabled={testingDb || !connectionString}
+                                    style={{
+                                        flex: 1,
+                                        height: 32,
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        gap: 6,
+                                        fontSize: 12,
+                                        transition: "all 150ms ease-out",
+                                    }}
                                 >
-                                    {testing ? (
-                                        <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />
+                                    {testingDb ? (
+                                        <Loader2 size={12} style={{ animation: "spin 1s linear infinite" }} />
                                     ) : (
-                                        <Zap size={14} />
+                                        <Zap size={12} />
                                     )}
                                     Test Connection
                                 </button>
@@ -300,76 +552,122 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                                     className="btn-primary"
                                     onClick={handleConnectAndFetch}
                                     disabled={connecting || !connectionString}
-                                    style={{ flex: 1 }}
+                                    style={{
+                                        flex: 1,
+                                        height: 32,
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        gap: 6,
+                                        fontSize: 12,
+                                        transition: "all 150ms ease-out",
+                                    }}
                                 >
                                     {connecting ? (
-                                        <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />
+                                        <Loader2 size={12} style={{ animation: "spin 1s linear infinite" }} />
                                     ) : (
-                                        <Database size={14} />
+                                        <Database size={12} />
                                     )}
                                     Connect & Fetch Schema
                                 </button>
                             </div>
 
-                            {testResult && (
-                                <div
-                                    className="fade-in"
+                            {/* DB Test Result */}
+                            {dbTestResult && (
+                                <motion.div
+                                    initial={{ opacity: 0, y: -8 }}
+                                    animate={{ opacity: 1, y: 0 }}
                                     style={{
-                                        padding: "10px 14px",
-                                        borderRadius: 8,
-                                        fontSize: 13,
                                         display: "flex",
                                         alignItems: "center",
                                         gap: 8,
-                                        background: testResult.success ? "var(--color-success-soft)" : "var(--color-error-soft)",
-                                        color: testResult.success ? "var(--color-success)" : "var(--color-error)",
-                                        border: `1px solid ${testResult.success ? "var(--color-success)" : "var(--color-error)"}33`,
+                                        padding: "10px 14px",
+                                        borderRadius: 8,
+                                        fontSize: 13,
+                                        background: dbTestResult.success
+                                            ? "var(--color-success-soft)"
+                                            : "var(--color-error-soft)",
+                                        color: dbTestResult.success
+                                            ? "var(--color-success)"
+                                            : "var(--color-error)",
+                                        border: `1px solid ${dbTestResult.success
+                                            ? "rgba(52, 211, 153, 0.2)"
+                                            : "rgba(248, 113, 113, 0.2)"}`,
                                     }}
                                 >
-                                    {testResult.success ? <CheckCircle size={14} /> : <AlertCircle size={14} />}
-                                    {testResult.message}
-                                </div>
+                                    {dbTestResult.success ? (
+                                        <CheckCircle size={14} />
+                                    ) : (
+                                        <AlertCircle size={14} />
+                                    )}
+                                    {dbTestResult.message}
+                                </motion.div>
                             )}
                         </div>
-                    </div>
+                    </section>
 
+                    {/* Error Banner */}
                     {error && (
-                        <div
-                            className="fade-in"
+                        <motion.div
+                            initial={{ opacity: 0, y: -8 }}
+                            animate={{ opacity: 1, y: 0 }}
                             style={{
-                                padding: "10px 14px",
-                                borderRadius: 8,
-                                fontSize: 13,
                                 display: "flex",
                                 alignItems: "center",
                                 gap: 8,
+                                padding: "10px 14px",
+                                borderRadius: 8,
+                                fontSize: 13,
                                 background: "var(--color-error-soft)",
                                 color: "var(--color-error)",
-                                border: "1px solid var(--color-error)33",
-                                marginBottom: 16,
+                                border: "1px solid rgba(248, 113, 113, 0.2)",
                             }}
                         >
                             <AlertCircle size={14} />
                             {error}
-                        </div>
+                        </motion.div>
                     )}
+                </div>
 
-                    {/* Save Button */}
+                {/* Sticky Footer */}
+                <div
+                    style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "flex-end",
+                        gap: 12,
+                        padding: "16px 24px",
+                        borderTop: "1px solid var(--color-border)",
+                        background: "var(--color-bg-secondary)",
+                        flexShrink: 0,
+                    }}
+                >
+                    <button className="btn-ghost" onClick={onClose}>
+                        Cancel
+                    </button>
                     <button
                         className="btn-primary"
                         onClick={handleSave}
                         disabled={saving || !apiKey}
-                        style={{ width: "100%" }}
+                        style={{
+                            minWidth: 120,
+                            height: 40,
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: 8,
+                            transition: "all 150ms ease-out",
+                        }}
                     >
                         {saving ? (
                             <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} />
                         ) : (
                             <CheckCircle size={14} />
                         )}
-                        Save Configuration
+                        Save
                     </button>
                 </div>
-            </div>
+            </motion.div>
         </div>
     );
 };

@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { motion, AnimatePresence } from "framer-motion";
 import {
     Play,
     Copy,
@@ -12,7 +13,9 @@ import {
     CheckCircle,
     AlertCircle,
     FileCode2,
+    Database,
 } from "lucide-react";
+import { staggerContainer, staggerItem } from "../animations";
 
 interface QueryResult {
     columns: string[];
@@ -128,6 +131,10 @@ export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
         });
     }
 
+    // Detect Mac for shortcut display
+    const isMac = typeof navigator !== "undefined" && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
+    const shortcutHint = isMac ? "⌘↵" : "Ctrl+Enter";
+
     return (
         <div
             style={{
@@ -157,18 +164,34 @@ export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
             {/* SQL Editor Area */}
             <div style={{ position: "relative" }}>
                 <textarea
-                    className="input-field"
                     value={sql}
                     onChange={(e) => onSqlChange(e.target.value)}
                     onKeyDown={handleKeyDown}
-                    placeholder={"Write SQL here or use Magic Chat to generate queries...\nCtrl+Enter to execute"}
+                    placeholder={"Write SQL here or use Magic Chat to generate queries..."}
                     style={{
                         minHeight: 120,
                         maxHeight: 250,
+                        width: "100%",
                         resize: "vertical",
-                        lineHeight: 1.7,
-                        fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
-                        fontSize: 12.5,
+                        padding: "12px 14px",
+                        background: "var(--color-bg-tertiary)",
+                        border: "1px solid var(--color-border)",
+                        borderRadius: "var(--radius-lg, 8px)",
+                        color: "var(--color-text-primary)",
+                        fontFamily: "var(--font-mono, 'JetBrains Mono', monospace)",
+                        fontSize: "var(--text-sm, 12.5px)",
+                        lineHeight: 1.5,
+                        outline: "none",
+                        transition: "border-color 0.15s ease, box-shadow 0.15s ease",
+                        boxSizing: "border-box",
+                    }}
+                    onFocus={(e) => {
+                        e.currentTarget.style.borderColor = "var(--color-accent)";
+                        e.currentTarget.style.boxShadow = "0 0 0 3px var(--color-accent-soft)";
+                    }}
+                    onBlur={(e) => {
+                        e.currentTarget.style.borderColor = "var(--color-border)";
+                        e.currentTarget.style.boxShadow = "none";
                     }}
                 />
                 <button
@@ -179,6 +202,7 @@ export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
                         position: "absolute",
                         right: 8,
                         bottom: 8,
+                        gap: 6,
                     }}
                 >
                     {executing ? (
@@ -187,42 +211,72 @@ export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
                         <Play size={14} />
                     )}
                     Execute
+                    <span
+                        style={{
+                            fontSize: 10,
+                            opacity: 0.7,
+                            fontWeight: 400,
+                            marginLeft: 2,
+                        }}
+                    >
+                        {shortcutHint}
+                    </span>
                 </button>
             </div>
 
-            {/* Error */}
-            {error && (
-                <div
-                    className="fade-in"
-                    style={{
-                        padding: "10px 14px",
-                        borderRadius: 8,
-                        fontSize: 13,
-                        display: "flex",
-                        alignItems: "flex-start",
-                        gap: 8,
-                        background: "var(--color-error-soft)",
-                        color: "var(--color-error)",
-                        border: "1px solid var(--color-error)33",
-                    }}
-                >
-                    <AlertCircle size={14} style={{ marginTop: 2, flexShrink: 0 }} />
-                    <span style={{ wordBreak: "break-word" }}>{error}</span>
-                </div>
-            )}
+            {/* Error Banner */}
+            <AnimatePresence>
+                {error && (
+                    <motion.div
+                        initial={{ opacity: 0, y: -10, height: 0 }}
+                        animate={{ opacity: 1, y: 0, height: "auto" }}
+                        exit={{ opacity: 0, y: -10, height: 0 }}
+                        transition={{ duration: 0.2, ease: [0, 0, 0.2, 1] }}
+                        style={{
+                            padding: "var(--space-3, 12px)",
+                            borderRadius: "var(--radius-md, 6px)",
+                            fontSize: 13,
+                            display: "flex",
+                            alignItems: "flex-start",
+                            gap: 8,
+                            background: "var(--color-error-soft)",
+                            color: "var(--color-error)",
+                            border: "1px solid var(--color-error)",
+                            borderLeftWidth: 3,
+                            overflow: "hidden",
+                        }}
+                    >
+                        <AlertCircle size={14} style={{ marginTop: 2, flexShrink: 0 }} />
+                        <span style={{ wordBreak: "break-word" }}>{error}</span>
+                    </motion.div>
+                )}
+            </AnimatePresence>
 
-            {/* Loading */}
+            {/* Loading Skeleton */}
             {executing && !error && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    <div className="skeleton" style={{ height: 12, width: "80%" }} />
-                    <div className="skeleton" style={{ height: 12, width: "65%" }} />
-                    <div className="skeleton" style={{ height: 12, width: "90%" }} />
-                </div>
+                <motion.div
+                    variants={staggerContainer}
+                    initial="hidden"
+                    animate="visible"
+                    style={{ display: "flex", flexDirection: "column", gap: 8 }}
+                >
+                    {[...Array(5)].map((_, i) => (
+                        <motion.div
+                            key={i}
+                            variants={staggerItem}
+                            className="skeleton"
+                            style={{ height: 28, borderRadius: "var(--radius-md, 6px)" }}
+                        />
+                    ))}
+                </motion.div>
             )}
 
             {/* Results Table */}
             {results && (
-                <div className="fade-in" style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", minHeight: 0 }}>
+                <motion.div
+                    className="fade-in"
+                    style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", minHeight: 0 }}
+                >
                     <div
                         style={{
                             display: "flex",
@@ -265,12 +319,11 @@ export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
                             border: "1px solid var(--color-border)",
                         }}
                     >
-                        <table
-                            style={{
-                                width: "100%",
-                                borderCollapse: "collapse",
-                                fontSize: 12.5,
-                            }}
+                        <motion.table
+                            className="results-table"
+                            variants={staggerContainer}
+                            initial="hidden"
+                            animate="visible"
                         >
                             <thead>
                                 <tr>
@@ -279,20 +332,8 @@ export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
                                             key={i}
                                             onClick={() => handleSort(i)}
                                             style={{
-                                                padding: "8px 12px",
-                                                textAlign: "left",
-                                                fontWeight: 600,
-                                                fontSize: 11,
-                                                textTransform: "uppercase",
-                                                letterSpacing: "0.05em",
-                                                color: "var(--color-text-secondary)",
-                                                background: "var(--color-bg-tertiary)",
-                                                borderBottom: "1px solid var(--color-border)",
                                                 cursor: "pointer",
                                                 userSelect: "none",
-                                                position: "sticky",
-                                                top: 0,
-                                                zIndex: 1,
                                                 whiteSpace: "nowrap",
                                             }}
                                         >
@@ -310,27 +351,17 @@ export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
                             </thead>
                             <tbody>
                                 {displayRows.map((row, ri) => (
-                                    <tr
+                                    <motion.tr
                                         key={ri}
+                                        variants={staggerItem}
                                         style={{
                                             borderBottom: "1px solid var(--color-border-subtle)",
-                                        }}
-                                        onMouseEnter={(e) => {
-                                            (e.currentTarget as HTMLElement).style.background = "var(--color-bg-hover)";
-                                        }}
-                                        onMouseLeave={(e) => {
-                                            (e.currentTarget as HTMLElement).style.background = "transparent";
                                         }}
                                     >
                                         {row.map((val, ci) => (
                                             <td
                                                 key={ci}
                                                 style={{
-                                                    padding: "6px 12px",
-                                                    whiteSpace: "nowrap",
-                                                    maxWidth: 300,
-                                                    overflow: "hidden",
-                                                    textOverflow: "ellipsis",
                                                     color: val === null ? "var(--color-text-muted)" : "var(--color-text-primary)",
                                                     fontStyle: val === null ? "italic" : "normal",
                                                 }}
@@ -338,16 +369,16 @@ export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
                                                 {val === null ? "NULL" : String(val)}
                                             </td>
                                         ))}
-                                    </tr>
+                                    </motion.tr>
                                 ))}
                             </tbody>
-                        </table>
+                        </motion.table>
                     </div>
-                </div>
+                </motion.div>
             )}
 
             {/* Empty state */}
-            {!results && !executing && !error && !sql && (
+            {!results && !executing && !error && (
                 <div
                     style={{
                         flex: 1,
@@ -367,9 +398,9 @@ export const QueryWorkspace: React.FC<QueryWorkspaceProps> = ({
                         </>
                     ) : (
                         <>
-                            <Search size={32} style={{ opacity: 0.3 }} />
-                            <span style={{ fontSize: 13 }}>Use Magic Chat to generate SQL queries</span>
-                            <span style={{ fontSize: 11 }}>Or write SQL directly and press Ctrl+Enter to execute</span>
+                            <Database size={32} style={{ opacity: 0.3 }} />
+                            <span style={{ fontSize: 13 }}>Run a query to see results</span>
+                            <span style={{ fontSize: 11 }}>Use Magic Chat to generate SQL or write directly</span>
                         </>
                     )}
                 </div>

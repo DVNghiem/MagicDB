@@ -1,12 +1,15 @@
 import { useState, useEffect, useCallback } from "react";
+import { motion } from "framer-motion";
 import { invoke } from "@tauri-apps/api/core";
 import { load } from "@tauri-apps/plugin-store";
 import { Panel, Group, Separator } from "react-resizable-panels";
-import { TopBar } from "./components/TopBar";
+import { TopBar, TabId } from "./components/TopBar";
 import { QueryWorkspace } from "./components/QueryWorkspace";
 import { MagicChat } from "./components/MagicChat";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { WelcomeModal } from "./components/WelcomeModal";
+import { pageTransition } from "./animations";
+import { Toaster } from "sonner";
 import "./index.css";
 
 interface TableSchema {
@@ -19,10 +22,11 @@ function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [isConfigured, setIsConfigured] = useState(false);
-  const [dbName, setDbName] = useState<string | null>(null);
-  const [modelName, setModelName] = useState<string | null>(null);
+  const [_dbName, setDbName] = useState<string | null>(null);
+  const [_modelName, setModelName] = useState<string | null>(null);
   const [_schema, setSchema] = useState<TableSchema[]>([]);
   const [sharedSql, setSharedSql] = useState("");
+  const [activeTab, setActiveTab] = useState<TabId>("query");
 
   // Check if this is first launch
   useEffect(() => {
@@ -126,14 +130,18 @@ function App() {
     >
       {/* Top Bar */}
       <TopBar
-        dbName={dbName}
-        modelName={modelName}
-        isConnected={isConnected}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
         onSettingsClick={() => setShowSettings(true)}
       />
 
       {/* Main Content: Resizable Split */}
-      <div style={{ flex: 1, overflow: "hidden" }}>
+      <motion.div
+        style={{ flex: 1, overflow: "hidden" }}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={pageTransition}
+      >
         <Group orientation="horizontal">
           {/* Left Panel: SQL Editor & Results (60%) */}
           <Panel defaultSize={60} minSize={35}>
@@ -164,7 +172,7 @@ function App() {
             />
           </Panel>
         </Group>
-      </div>
+      </motion.div>
 
       {/* Settings Modal */}
       <SettingsScreen
@@ -176,6 +184,21 @@ function App() {
 
       {/* Welcome Modal */}
       <WelcomeModal isOpen={showWelcome} onGetStarted={handleGetStarted} />
+
+      {/* Toast Notifications */}
+      <Toaster
+        position="bottom-right"
+        toastOptions={{
+          style: {
+            background: "var(--color-bg-secondary)",
+            backdropFilter: "blur(8px)",
+            border: "1px solid var(--color-border)",
+            color: "var(--color-text-primary)",
+            borderRadius: "var(--radius-lg)",
+          },
+        }}
+        closeButton
+      />
     </div>
   );
 }

@@ -23,7 +23,31 @@
       "total_cost": 0,
       "last_run": "2026-05-11T03:07:08.287Z",
       "last_status": "success"
+    },
+    {
+      "agent": "frontend-coder",
+      "model": "",
+      "task_type": "implementation",
+      "runs": 9,
+      "successes": 9,
+      "failures": 0,
+      "total_duration_ms": 1192623,
+      "total_cost": 0,
+      "last_run": "2026-05-11T03:23:54.788Z",
+      "last_status": "success"
+    },
+    {
+      "agent": "tester",
+      "model": "",
+      "task_type": "implementation",
+      "runs": 1,
+      "successes": 1,
+      "failures": 0,
+      "total_duration_ms": 396842,
+      "total_cost": 0,
+      "last_run": "2026-05-11T03:26:26.064Z",
+      "last_status": "success"
     }
   ],
-  "updated_at": "2026-05-11T03:07:08.287Z"
+  "updated_at": "2026-05-11T03:26:26.064Z"
 }
