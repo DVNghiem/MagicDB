@@ -1,0 +1,29 @@
+{
+  "entries": [
+    {
+      "agent": "discusser",
+      "model": "",
+      "task_type": "implementation",
+      "runs": 5,
+      "successes": 5,
+      "failures": 0,
+      "total_duration_ms": 61163,
+      "total_cost": 0,
+      "last_run": "2026-05-11T02:46:51.401Z",
+      "last_status": "success"
+    },
+    {
+      "agent": "design",
+      "model": "",
+      "task_type": "implementation",
+      "runs": 4,
+      "successes": 4,
+      "failures": 0,
+      "total_duration_ms": 550979,
+      "total_cost": 0,
+      "last_run": "2026-05-11T03:07:08.287Z",
+      "last_status": "success"
+    }
+  ],
+  "updated_at": "2026-05-11T03:07:08.287Z"
+}
