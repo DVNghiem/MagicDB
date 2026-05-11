@@ -17,8 +17,8 @@
 
 ### Phase 1: UI/UX Optimization
 
-- [ ] Visual design overhaul — new beautiful UI
-- [ ] Usability improvements — intuitive UX patterns
-- [ ] API key setup — streamlined settings flow
-- [ ] Animations — smooth transitions and interactions
-- [ ] Window management — min/max controls
+- [x] Visual design overhaul — new beautiful UI
+- [x] Usability improvements — intuitive UX patterns
+- [x] API key setup — streamlined settings flow
+- [x] Animations — smooth transitions and interactions
+- [x] Window management — min/max controls
